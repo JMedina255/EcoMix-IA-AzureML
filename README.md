@@ -72,14 +72,14 @@ flowchart TB
         Winner["Modelo Ganador: VotingEnsemble\n(NRMSE CV = 0.05859 | SHA-256 Validado)"]
         EvalJob["Evaluación Ciega Independiente en la Nube\n(Job stoic_pot_x25ht98nv7 | R² = 0.9121, RMSE = 4.7592 MPa)"]
         DockerBuild["Empaquetado Docker\n(Imagen Curada ai-ml-automl:41 | Python 3.10.19)"]
-        ACR["Azure Container Registry (ACR)\n(crecomixprod.azurecr.io - Digest OCI Inmutable)"]
+        OCI["Imagen OCI certificada\n(Digest inmutable)"]
 
         UCI --> Prep
         Prep --> AML
         AML --> Winner
         Winner --> EvalJob
         Winner --> DockerBuild
-        DockerBuild --> ACR
+        DockerBuild --> OCI
     end
 
     %% =========================================================================
@@ -87,7 +87,8 @@ flowchart TB
     %% =========================================================================
     subgraph ServiceACA["2. Microservicio de Inferencia Operativo en la Nube (Online / Tiempo Real)"]
         direction TB
-        subgraph HostACA["Azure Container Apps (chilecentral - env-ecomix-prod)"]
+        GHCR["GitHub Container Registry privado\n(Pull por digest)"]
+        subgraph HostACA["Azure Container Apps Express Single (chilecentral - env-ecomix-prod)"]
             ACA["ca-ecomix-inference-api\n(Scale-to-Zero: minReplicas=0, maxReplicas=1)"]
             Security["Módulo de Seguridad DevSecOps\n(Auth X-API-Key | Timing Attack Mitigation | RFC 7807)"]
             FastAPI["API REST FastAPI / Uvicorn\n(Puerto 8000 | TLS 1.2+)"]
@@ -111,7 +112,8 @@ flowchart TB
     end
 
     %% Relaciones entre bloques
-    ACR -.->|"Aprovisionamiento de Imagen OCI\n(Managed Identity id-ecomix-aca)"| ACA
+    OCI --> GHCR
+    GHCR -.->|"Pull de imagen OCI\n(PAT read:packages por referencia)"| ACA
     ClientApp ==>|"HTTPS POST /api/v1/predict/concrete-strength\n(Header: X-API-Key | JSON 7 Materiales)"| ACA
     ACA ==>|"HTTP 200 OK: Predicciones Duales\n(7d: 21.96 MPa | 28d: 31.15 MPa | ~248 ms warm)"| ClientApp
 ```
@@ -209,33 +211,28 @@ El núcleo de inferencia reside en `src/inference/` y opera completamente desaco
 El servicio se encuentra operativo y publicado en **Azure Container Apps** en la región `chilecentral`:
 
 ### 9.1 Parámetros de Infraestructura Cloud
-* **Servicio:** Azure Container Apps (ACA) — Perfil *Serverless Consumption*.
-* **Nombre de Aplicación:** `ca-ecomix-inference-api` (Entorno: `env-ecomix-prod`).
-* **FQDN Externo HTTPS:**
-  `https://ca-ecomix-inference-api.salmontree-d9db53a4.chilecentral.azurecontainerapps.io`
-* **Registro de Contenedores:** `crecomixprod.azurecr.io` (SKU Basic, sin cuenta admin).
-* **Imagen Certificada:** `crecomixprod.azurecr.io/ecomix-ml-inference:1.0.0`
-* **Digest OCI:** `sha256:f50d37251430ad1e42d8df663554e0ea346a8dfffae8799393023d4afbb1d12a`
-* **Autenticación ACR:** Managed Identity asignada por usuario (`id-ecomix-aca`) con rol `AcrPull`.
-* **Dimensionamiento:** 1.0 vCPU, 2.0 GiB RAM por réplica.
-* **Política de Autoescala:** `minReplicas = 0`, `maxReplicas = 1` (**Scale-to-Zero**).
 
-### 9.2 Realidad Operativa de Latencia y Costos
-* **Cold Start (Arranque en Frío):** **~8.4 segundos** (tiempo de provisión de réplica desde cero y carga en memoria del `VotingEnsemble`).
-* **Latencia en Caliente (Warm):** **~248 ms** (promedio medido en solicitudes consecutivas HTTPS).
-* **Costo Computacional en Reposo:** **USD 0.00** (gracias a Scale-to-Zero, amparado en la cuota gratuita mensual de 180,000 vCPU-s de ACA).
-* **Costo Fijo de Infraestructura:** Registro Azure Container Registry SKU Basic facturable a ~USD 0.167/día (~USD 5.00/mes) para almacenamiento inmutable de la imagen Docker.
+* **Servicio:** Azure Container Apps Express en modo `Single`. Una revisión activa recibe el 100 % del tráfico.
+* **Aplicación:** `ca-ecomix-inference-api` en `env-ecomix-prod`. Mantiene el [endpoint HTTPS](https://ca-ecomix-inference-api.salmontree-d9db53a4.chilecentral.azurecontainerapps.io), con transporte HTTP interno al puerto 8000.
+* **Imagen certificada:** `ghcr.io/jmedina255/ecomix-ml-inference@sha256:f50d37251430ad1e42d8df663554e0ea346a8dfffae8799393023d4afbb1d12a` en GHCR privado.
+* **Referencias de secretos:** `ghcr-pull-v1` para el PAT clásico `read:packages` y `api-key` para `ECOMIX_API_KEY`.
+* **Dimensionamiento y escala:** 1,0 vCPU, 2 GiB RAM y 4 GiB efímeros. Escala 0–1 con umbral HTTP de 10 solicitudes concurrentes.
+* [Especificación de la ACA existente](docker/azure-container-app-spec.yaml) · [Runbook operativo](docs/INFERENCE_OPERATIONAL_RUNBOOK.md)
+
+### 9.2 Latencia y costos observados
+
+* **Preparación desde cero réplicas:** H02-A4-B-R certificó HTTP `200` y modelo listo en **12,83 s** con un único `GET /health/ready`. El timeout MVC es de **45 s**.
+* **Inferencia en caliente:** ~248 ms en la medición histórica. [Evidencia histórica](docs/PHASE_5_6_C_3_ACA_DEPLOYMENT_REPORT.md)
+* **Costos:** ACA escala a cero en reposo. ACR Basic se conserva como reversión y sigue generando su cargo fijo. Consultar los importes acumulados en la continuidad del repositorio MVC.
 
 ---
 
-## 🧪 10. Ejemplo Real de Inferencia a 7 y 28 Días
+## 🧪 10. Ejemplos Certificados de Disponibilidad e Inferencia
 
 ### 10.1 Comprobación de Preparación (`GET /health/ready`)
 Sonda de readiness que valida la presencia del modelo real y su hash SHA-256 en memoria:
 
-```bash
-curl -s https://ca-ecomix-inference-api.salmontree-d9db53a4.chilecentral.azurecontainerapps.io/health/ready
-```
+Ejecutar la comprobación solo en una ventana autorizada. [Procedimiento y criterios](docs/INFERENCE_OPERATIONAL_RUNBOOK.md#52-sonda-de-preparación-get-healthready)
 
 **Respuesta Certificada (`HTTP 200 OK`):**
 ```json

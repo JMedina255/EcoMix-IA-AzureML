@@ -301,15 +301,32 @@ def render_markdown_state(status_data: Dict[str, Any], root_dir: Path = PROJECT_
             f"- **Servicio Cloud:** `{cloud_dep.get('service', 'Azure Container Apps (ACA)')}`",
             f"- **Perfil de Cómputo:** `{cloud_dep.get('compute_profile', 'Serverless Consumption')}`",
             f"- **Aplicación:** `{cloud_dep.get('app_name', 'ca-ecomix-inference-api')}` (Región: `{cloud_dep.get('region', 'chilecentral')}`)",
-            f"- **Registro e Imagen:** `{cloud_dep.get('image', 'crecomixprod.azurecr.io/ecomix-ml-inference:1.0.0')}`",
-            f"- **Digest OCI:** `{cloud_dep.get('image_digest', 'sha256:...')}`",
-            f"- **Identidad Administrada:** `{cloud_dep.get('managed_identity', 'id-ecomix-aca')}` (Rol RBAC: `{cloud_dep.get('rbac_role', 'AcrPull')}`)",
-            f"- **Dimensionamiento y Escala:** `{cloud_dep.get('resources', '1.0 vCPU, 2.0 GiB RAM')}` | `{cloud_dep.get('scale_policy', 'minReplicas = 0, maxReplicas = 1')}`",
+            f"- **Registro e Imagen:** `{cloud_dep.get('container_registry', 'Sin registrar')}` | `{cloud_dep.get('image', 'Sin registrar')}`",
+            f"- **Digest OCI:** `{cloud_dep.get('image_digest', 'Sin registrar')}`",
+            f"- **Modo e Ingreso:** `{cloud_dep.get('revision_mode', 'Sin registrar')}` | {cloud_dep.get('ingress', 'Sin registrar')}",
+            f"- **Autenticación de Registro:** {cloud_dep.get('registry_auth', 'Sin registrar')} (referencia `{cloud_dep.get('registry_secret_ref', 'Sin registrar')}`).",
+            f"- **Secreto de la API:** referencia `{cloud_dep.get('api_key_secret_ref', 'Sin registrar')}`.",
+            f"- **Identidad de Reversión:** `{cloud_dep.get('managed_identity', 'Sin registrar')}`.",
+            f"- **Dimensionamiento y Escala:** `{cloud_dep.get('resources', 'Sin registrar')}` | `{cloud_dep.get('scale_policy', 'Sin registrar')}`",
             f"- **Estimador Activo:** `{cloud_dep.get('active_estimator', 'VotingEnsemble')}`",
             f"- **Hash SHA-256 Verificado:** `{cloud_dep.get('model_sha256', '')}`",
-            f"- **Latencias Observadas:** Arranque en frío (cold start): ~{cloud_dep.get('cold_start_observed_seconds', 8.4)} s | Inferencia en caliente: ~{cloud_dep.get('typical_warm_latency_ms', 248)} ms",
-            f"- **Costo Computacional ACA:** USD {cloud_dep.get('cost_incurred_usd', 0.00):.2f} (en reposo bajo cuota gratuita de 180k vCPU-s; costo fijo mensual de suscripción: ACR Basic ~USD 5.00/mes)"
         ])
+
+        readiness = cloud_dep.get("readiness_certification")
+        if readiness:
+            model = "modelo listo" if readiness["model_ready"] else "modelo pendiente"
+            lines.append(
+                f"- **Disponibilidad Certificada:** {readiness['milestone']} ({readiness['date']}). "
+                f"`GET {readiness['path']}` desde {readiness['initial_replicas']} réplicas: "
+                f"HTTP `{readiness['http_status']}`, {model} en {readiness['latency_seconds']:.2f} s "
+                f"(límite MVC de {readiness['mvc_timeout_seconds']} s)."
+            )
+        warm_latency = cloud_dep.get("historical_warm_inference_latency_ms")
+        if warm_latency is not None:
+            lines.append(f"- **Inferencia en Caliente (Medición Histórica):** ~{warm_latency} ms.")
+        cost_notes = cloud_dep.get("cost_notes")
+        if cost_notes:
+            lines.append(f"- **Costos de Infraestructura:** {cost_notes}")
 
     lines.extend([
         "",
