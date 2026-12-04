@@ -12,8 +12,8 @@
 - **Repositorio:** `JMedina255/EcoMix-IA-AzureML`
 - **Rama Principal:** `main`
 - **Fase Actual:** `6.4 — Cierre Documental, Recuperación de CI y Congelamiento del Repositorio ML`
-- **Próximo Hito Autorizado:** `Cierre definitivo del repositorio ML. Trabajo posterior del sistema general: Integración con Plataforma Web ASP.NET MVC 5 en repositorio externo (joeguillenl/EcomixIA)`
-- **Última Validación Registrada:** `2026-11-08` (Origen: *Azure Container Apps & Inferencia Real en la Nube (ca-ecomix-inference-api en chilecentral)*)
+- **Próximo Hito Autorizado:** `Revisión e integración de la homologación GHCR H02-A4-C1-R1. La continuidad de infraestructura se coordina en joeguillenl/EcomixIA.`
+- **Última Validación Registrada:** `2026-12-04` (Origen: *H02-A4-B-R: disponibilidad desde cero réplicas de la ACA Express con GHCR por digest*)
 
 ---
 
@@ -58,17 +58,21 @@ Los siguientes datos corresponden a la telemetría oficial de Azure ML Workspace
 
 ### 3.1 Despliegue Operativo en la Nube (Azure Container Apps)
 
-- **Servicio Cloud:** `Azure Container Apps (ACA)`
-- **Perfil de Cómputo:** `Serverless Consumption`
+- **Servicio Cloud:** `Azure Container Apps`
+- **Perfil de Cómputo:** `Express (cómputo Consumption)`
 - **Aplicación:** `ca-ecomix-inference-api` (Región: `chilecentral`)
-- **Registro e Imagen:** `crecomixprod.azurecr.io/ecomix-ml-inference:1.0.0`
+- **Registro e Imagen:** `ghcr.io` | `ghcr.io/jmedina255/ecomix-ml-inference@sha256:f50d37251430ad1e42d8df663554e0ea346a8dfffae8799393023d4afbb1d12a`
 - **Digest OCI:** `sha256:f50d37251430ad1e42d8df663554e0ea346a8dfffae8799393023d4afbb1d12a`
-- **Identidad Administrada:** `id-ecomix-aca` (Rol RBAC: `AcrPull`)
-- **Dimensionamiento y Escala:** `1.0 vCPU, 2.0 GiB RAM` | `minReplicas = 0, maxReplicas = 1 (Scale-to-Zero)`
+- **Modo e Ingreso:** `Single` | HTTPS externo, transporte HTTP al puerto 8000
+- **Autenticación de Registro:** PAT clásico con alcance read:packages (referencia `ghcr-pull-v1`).
+- **Secreto de la API:** referencia `api-key`.
+- **Identidad de Reversión:** `id-ecomix-aca`.
+- **Dimensionamiento y Escala:** `1.0 vCPU, 2.0 GiB RAM, 4 GiB de almacenamiento efímero` | `minReplicas = 0, maxReplicas = 1, umbral HTTP 10`
 - **Estimador Activo:** `RegressionPipeline (VotingEnsemble real, is_synthetic: false)`
 - **Hash SHA-256 Verificado:** `7eaa501c5eeb60135effb6b5861e736518ce969c47afd53727c2451083ff6388`
-- **Latencias Observadas:** Arranque en frío (cold start): ~8.4 s | Inferencia en caliente: ~248 ms
-- **Costo Computacional ACA:** USD 0.00 (en reposo bajo cuota gratuita de 180k vCPU-s; costo fijo mensual de suscripción: ACR Basic ~USD 5.00/mes)
+- **Disponibilidad Certificada:** H02-A4-B-R (2026-12-04). `GET /health/ready` desde 0 réplicas: HTTP `200`, modelo listo en 12.83 s (límite MVC de 45 s).
+- **Inferencia en Caliente (Medición Histórica):** ~248 ms.
+- **Costos de Infraestructura:** ACA escala a cero en reposo. ACR Basic se conserva para reversión y mantiene su cargo fijo. El acumulado y las reservas se controlan en el repositorio MVC.
 
 ---
 

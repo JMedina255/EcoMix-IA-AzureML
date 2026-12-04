@@ -4,10 +4,10 @@
   "default_branch": "main",
   "current_phase": "6.4",
   "phase_status": "completed",
-  "next_authorized_milestone": "Cierre definitivo del repositorio ML. Trabajo posterior del sistema general: Integración con Plataforma Web ASP.NET MVC 5 en repositorio externo (joeguillenl/EcomixIA)",
+  "next_authorized_milestone": "Revisión e integración de la homologación GHCR H02-A4-C1-R1. La continuidad de infraestructura se coordina en joeguillenl/EcomixIA.",
   "last_validation": {
-    "date": "2026-11-08",
-    "origin": "Azure Container Apps & Inferencia Real en la Nube (ca-ecomix-inference-api en chilecentral)",
+    "date": "2026-12-04",
+    "origin": "H02-A4-B-R: disponibilidad desde cero réplicas de la ACA Express con GHCR por digest",
     "status": "verified"
   },
   "azure_experiment": {
@@ -45,27 +45,38 @@
     }
   },
   "cloud_deployment": {
-    "service": "Azure Container Apps (ACA)",
-    "compute_profile": "Serverless Consumption",
+    "service": "Azure Container Apps",
+    "compute_profile": "Express (cómputo Consumption)",
+    "revision_mode": "Single",
     "app_name": "ca-ecomix-inference-api",
     "environment": "env-ecomix-prod",
     "region": "chilecentral",
     "resource_group": "EcomixIA",
     "fqdn": "https://ca-ecomix-inference-api.salmontree-d9db53a4.chilecentral.azurecontainerapps.io",
-    "container_registry": "crecomixprod.azurecr.io",
-    "image": "crecomixprod.azurecr.io/ecomix-ml-inference:1.0.0",
+    "ingress": "HTTPS externo, transporte HTTP al puerto 8000",
+    "container_registry": "ghcr.io",
+    "image": "ghcr.io/jmedina255/ecomix-ml-inference@sha256:f50d37251430ad1e42d8df663554e0ea346a8dfffae8799393023d4afbb1d12a",
     "image_digest": "sha256:f50d37251430ad1e42d8df663554e0ea346a8dfffae8799393023d4afbb1d12a",
+    "registry_auth": "PAT clásico con alcance read:packages",
+    "registry_secret_ref": "ghcr-pull-v1",
+    "api_key_secret_ref": "api-key",
     "managed_identity": "id-ecomix-aca",
-    "managed_identity_client_id": "702de947-f089-42b4-82a8-12d7df5efad2",
-    "rbac_role": "AcrPull",
-    "resources": "1.0 vCPU, 2.0 GiB RAM",
-    "scale_policy": "minReplicas = 0, maxReplicas = 1 (Scale-to-Zero)",
+    "resources": "1.0 vCPU, 2.0 GiB RAM, 4 GiB de almacenamiento efímero",
+    "scale_policy": "minReplicas = 0, maxReplicas = 1, umbral HTTP 10",
     "active_estimator": "RegressionPipeline (VotingEnsemble real, is_synthetic: false)",
     "model_sha256": "7eaa501c5eeb60135effb6b5861e736518ce969c47afd53727c2451083ff6388",
-    "cold_start_observed_seconds": 8.4,
-    "typical_warm_latency_ms": 248,
-    "cost_incurred_usd": 0.00,
-    "cost_notes": "USD 0.00 en cómputo ACA en reposo con Scale-to-Zero; costo fijo mensual de suscripción: Azure Container Registry Basic (~USD 5.00/mes)."
+    "readiness_certification": {
+      "milestone": "H02-A4-B-R",
+      "date": "2026-12-04",
+      "path": "/health/ready",
+      "http_status": 200,
+      "initial_replicas": 0,
+      "model_ready": true,
+      "latency_seconds": 12.83,
+      "mvc_timeout_seconds": 45
+    },
+    "historical_warm_inference_latency_ms": 248,
+    "cost_notes": "ACA escala a cero en reposo. ACR Basic se conserva para reversión y mantiene su cargo fijo. El acumulado y las reservas se controlan en el repositorio MVC."
   },
   "phases": {
     "fase_1": {
